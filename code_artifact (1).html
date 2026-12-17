@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>두품세 - 바이크 세계여행 애니메이션</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Pretendard / Black Han Sans / Noto Sans KR) -->
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #111827;
+            font-family: 'Noto Sans KR', sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .title-font {
+            font-family: 'Black Han Sans', sans-serif;
+            letter-spacing: 0.05em;
+            text-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), 0 0 2px #1e3a8a;
+        }
+
+        /* 캔버스 컨테이너 (16:9 비율 유지 및 반응형) */
+        .canvas-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 1200px;
+            aspect-ratio: 16 / 9;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            background: #2b2118;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 하단 컨트롤 바 */
+        .controls {
+            margin-top: 1rem;
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            padding: 0.5rem 1rem;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: #111827;
+            font-weight: 800;
+            padding: 0.6rem 1.4rem;
+            border-radius: 9999px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.95rem;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(245, 158, 11, 0.6);
+            filter: brightness(1.08);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #374151 0%, #1f2937 100%);
+            color: #f3f4f6;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+            background: linear-gradient(135deg, #4b5563 0%, #374151 100%);
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(31, 41, 55, 0.85);
+            padding: 0.45rem 1rem;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 0.9rem;
+        }
+
+        input[type="range"] {
+            accent-color: #f59e0b;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-6">
+
+    <!-- 상단 간단 헤더 -->
+    <div class="text-center mb-3">
+        <h1 class="text-xl sm:text-2xl font-black text-amber-400 tracking-wide">
+            두품세 · 바이크 세계여행 <span class="text-gray-400 text-sm font-medium ml-1">Animation</span>
+        </h1>
+        <p class="text-xs sm:text-sm text-gray-400 mt-1">
+            바이크가 멀리 지평선에서 다가와 화면 앞을 시원하게 지나갑니다.
+        </p>
+    </div>
+
+    <!-- 메인 애니메이션 캔버스 -->
+    <div class="canvas-wrapper" id="canvasContainer">
+        <canvas id="sceneCanvas"></canvas>
+    </div>
+
+    <!-- 컨트롤 패널 -->
+    <div class="controls">
+        <button class="btn" id="replayBtn" title="처음부터 다시 재생">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            다시 출발
+        </button>
+
+        <button class="btn btn-secondary" id="togglePlayBtn">
+            <span id="playIcon">⏸</span>
+            <span id="playText">일시정지</span>
+        </button>
+
+        <button class="btn btn-secondary" id="toggleLoopBtn">
+            <span>🔁 반복: </span>
+            <span id="loopStatus" class="text-amber-400 font-bold">ON</span>
+        </button>
+
+        <div class="speed-control">
+            <span class="text-gray-300 font-medium">주행 속도</span>
+            <input type="range" id="speedSlider" min="0.4" max="2.5" step="0.1" value="1.0" class="w-24">
+            <span id="speedValue" class="text-amber-400 font-bold w-8 text-right">1.0x</span>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('sceneCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvasContainer');
+
+        // 논리 해상도 (16:9 고정 비율로 일관된 그림 품질 유지)
+        const BASE_W = 1280;
+        const BASE_H = 720;
+
+        // 원본 배경 이미지 로드 (image_888963.jpg)
+        const bgImage = new Image();
+        let isBgLoaded = false;
+        bgImage.onload = () => { isBgLoaded = true; };
+        bgImage.src = 'image_888963.jpg';
+
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(
+                (canvas.width / BASE_W), 0,
+                0, (canvas.height / BASE_H),
+                0, 0
+            );
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 애니메이션 상태 변수
+        let isPlaying = true;
+        let isLooping = true;
+        let speedMultiplier = 1.0;
+
+        // 진행도 t: 0.0 (멀리 지평선) -> 1.0 (화면 앞을 완전히 지나감) -> 1.35 (여운 후 루프)
+        let progress = 0;
+        let globalTime = 0;
+        let lastTimestamp = 0;
+
+        // 파티클 (흙먼지, 스피드 라인)
+        const dustParticles = [];
+        const speedLines = [];
+        const birds = [
+            { x: 920, y: 150, s: 1.0, speed: 18, flap: 0 },
+            { x: 990, y: 175, s: 0.85, speed: 22, flap: 1.5 },
+            { x: 1120, y: 140, s: 0.7, speed: 15, flap: 3.1 }
+        ];
+        const balloons = [
+            { x: 140, y: 270, s: 1.0, bob: 0 },
+            { x: 215, y: 315, s: 0.52, bob: 2.0 },
+            { x: 95, y: 325, s: 0.38, bob: 4.0 }
+        ];
+
+        // 컨트롤 요소 바인딩
+        const replayBtn = document.getElementById('replayBtn');
+        const togglePlayBtn = document.getElementById('togglePlayBtn');
+        const playIcon = document.getElementById('playIcon');
+        const playText = document.getElementById('playText');
+        const toggleLoopBtn = document.getElementById('toggleLoopBtn');
+        const loopStatus = document.getElementById('loopStatus');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+
+        replayBtn.addEventListener('click', () => {
+            progress = 0;
+            dustParticles.length = 0;
+            isPlaying = true;
+            updatePlayButton();
+        });
+
+        togglePlayBtn.addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            updatePlayButton();
+        });
+
+        toggleLoopBtn.addEventListener('click', () => {
+            isLooping = !isLooping;
+            loopStatus.textContent = isLooping ? 'ON' : 'OFF';
+            loopStatus.className = isLooping ? 'text-amber-400 font-bold' : 'text-gray-400 font-bold';
+        });
+
+        speedSlider.addEventListener('input', (e) => {
+            speedMultiplier = parseFloat(e.target.value);
+            speedValue.textContent = speedMultiplier.toFixed(1) + 'x';
+        });
+
+        function updatePlayButton() {
+            playIcon.textContent = isPlaying ? '⏸' : '▶';
+            playText.textContent = isPlaying ? '일시정지' : '재생';
+        }
+
+        // 원본 배경 그림(image_888963.jpg)의 S자 도로 구도에 맞춘 X 좌표 계산
+        function getRoadCurveX(v) {
+            // v: 0 (피라미드 앞 지평선) ~ 1 (화면 우측 하단)
+            const horizonX = 435;
+            const curveLeft = Math.sin(v * Math.PI * 1.15) * -145 * (1 - v * 0.4);
+            const exitSweep = Math.pow(v, 1.85) * 660;
+            return horizonX + curveLeft + exitSweep;
+        }
+
+        function getRoadY(v) {
+            const horizonY = 408;
+            return horizonY + Math.pow(v, 1.5) * (BASE_H - horizonY + 85);
+        }
+
+        // 특정 v 지점에서의 도로 반폭(중심에서 가장자리까지의 거리) 계산
+        function getRoadHalfWidth(v) {
+            return 6 + Math.pow(v, 1.65) * 440;
+        }
+
+        // 바이크가 타야 할 차선(우측 주행 차선)의 X 좌표 반환
+        function getLaneX(v, laneOffset = 0.42) {
+            const centerX = getRoadCurveX(v);
+            const halfW = getRoadHalfWidth(v);
+            // laneOffset: 0(중앙선), +0.42(우측 차선 중앙), -0.42(좌측 차선 중앙)
+            return centerX + halfW * laneOffset;
+        }
+
+        // 1. 하늘 및 석양, 구름, 세계지도 실루엣
+        function drawSkyAndBackground() {
+            // 따뜻한 노을 그라데이션 하늘
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, 420);
+            skyGrad.addColorStop(0, '#c8d6df');
+            skyGrad.addColorStop(0.3, '#f6e1b8');
+            skyGrad.addColorStop(0.65, '#f4c77b');
+            skyGrad.addColorStop(1, '#fff3d1');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, BASE_W, 430);
+
+            // 은은한 태양 빛 (에펠탑과 피라미드 사이 지평선)
+            const sunGrad = ctx.createRadialGradient(480, 380, 15, 480, 380, 340);
+            sunGrad.addColorStop(0, 'rgba(255, 250, 220, 0.95)');
+            sunGrad.addColorStop(0.25, 'rgba(255, 210, 120, 0.5)');
+            sunGrad.addColorStop(1, 'rgba(255, 200, 100, 0)');
+            ctx.fillStyle = sunGrad;
+            ctx.fillRect(0, 0, BASE_W, 480);
+
+            // 하늘 위 은은한 세계지도 느낌의 구름/실루엣
+            ctx.save();
+            ctx.globalAlpha = 0.22;
+            ctx.fillStyle = '#9c8360';
+            // 대략적인 세계 대륙 실루엣 (북미, 유라시아, 아프리카 느낌)
+            drawContinentShape(180, 75, 190, 95); // 북미 느낌
+            drawContinentShape(530, 80, 250, 105); // 유라시아 느낌
+            drawContinentShape(460, 165, 95, 110); // 아프리카 느낌
+            drawContinentShape(250, 200, 65, 95); // 남미 느낌
+            ctx.restore();
+
+            // 부드럽게 흘러가는 노을 구름
+            const cloudShift = (globalTime * 8) % (BASE_W + 400);
+            drawCloud(900 - cloudShift * 0.15, 95, 1.3);
+            drawCloud(1120 - cloudShift * 0.12, 160, 1.0);
+            drawCloud(320 + cloudShift * 0.08, 70, 0.9);
+        }
+
+        function drawContinentShape(x, y, w, h) {
+            ctx.beginPath();
+            ctx.moveTo(x, y + h * 0.3);
+            ctx.quadraticCurveTo(x + w * 0.25, y - h * 0.1, x + w * 0.55, y + h * 0.1);
+            ctx.quadraticCurveTo(x + w * 0.9, y + h * 0.05, x + w, y + h * 0.45);
+            ctx.quadraticCurveTo(x + w * 0.85, y + h * 0.95, x + w * 0.45, y + h);
+            ctx.quadraticCurveTo(x + w * 0.1, y + h * 0.85, x, y + h * 0.3);
+            ctx.fill();
+        }
+
+        function drawCloud(x, y, scale) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = 'rgba(255, 245, 225, 0.55)';
+            ctx.beginPath();
+            ctx.arc(0, 0, 35, 0, Math.PI * 2);
+            ctx.arc(38, -12, 42, 0, Math.PI * 2);
+            ctx.arc(82, 0, 32, 0, Math.PI * 2);
+            ctx.arc(115, 10, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 2. 세계 랜드마크 (설산, 피라미드, 에펠탑, 카파도키아 열기구, 새)
+        function drawLandmarks() {
+            // 멀리 오른쪽 설산 (알프스/히말라야)
+            ctx.save();
+            ctx.fillStyle = '#9aa8b8';
+            ctx.beginPath();
+            ctx.moveTo(780, 420);
+            ctx.lineTo(940, 260);
+            ctx.lineTo(1060, 195);
+            ctx.lineTo(1180, 250);
+            ctx.lineTo(1280, 220);
+            ctx.lineTo(1280, 430);
+            ctx.closePath();
+            ctx.fill();
+
+            // 설산 눈 덮인 면
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.moveTo(1060, 195);
+            ctx.lineTo(1010, 245);
+            ctx.lineTo(1035, 240);
+            ctx.lineTo(1060, 262);
+            ctx.lineTo(1090, 238);
+            ctx.lineTo(1118, 250);
+            ctx.closePath();
+            ctx.fill();
+
+            // 설산 그림자 면
+            ctx.fillStyle = 'rgba(71, 85, 105, 0.35)';
+            ctx.beginPath();
+            ctx.moveTo(1060, 195);
+            ctx.lineTo(1060, 420);
+            ctx.lineTo(1280, 420);
+            ctx.lineTo(1280, 220);
+            ctx.lineTo(1180, 250);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            // 멀리 에펠탑 실루엣
+            ctx.save();
+            ctx.translate(545, 392);
+            ctx.fillStyle = 'rgba(130, 105, 80, 0.52)';
+            ctx.beginPath();
+            ctx.moveTo(-22, 0);
+            ctx.quadraticCurveTo(-8, -50, -3, -125);
+            ctx.lineTo(3, -125);
+            ctx.quadraticCurveTo(8, -50, 22, 0);
+            ctx.lineTo(10, 0);
+            ctx.quadraticCurveTo(0, -30, -10, 0);
+            ctx.closePath();
+            ctx.fill();
+            // 전망대 가로대
+            ctx.fillRect(-13, -38, 26, 5);
+            ctx.fillRect(-8, -72, 16, 4);
+            ctx.restore();
+
+            // 이집트 피라미드
+            drawPyramid(260, 395, 105, 68, '#d4aa6e', '#a97e48');
+            drawPyramid(345, 398, 128, 86, '#ddb579', '#b0844c');
+            drawPyramid(425, 400, 68, 45, '#c99f65', '#9c723e');
+
+            // 열기구 (카파도키아)
+            balloons.forEach(b => {
+                const bobY = Math.sin(globalTime * 1.1 + b.bob) * 8;
+                drawBalloon(b.x, b.y + bobY, b.s);
+            });
+
+            // 날아가는 새들
+            birds.forEach(bird => {
+                bird.x += bird.speed * 0.016;
+                if (bird.x > BASE_W + 60) bird.x = -60;
+                const wing = Math.sin(globalTime * 6 + bird.flap) * 7;
+                ctx.save();
+                ctx.translate(bird.x, bird.y + Math.sin(globalTime * 2 + bird.flap) * 5);
+                ctx.scale(bird.s, bird.s);
+                ctx.strokeStyle = 'rgba(70, 55, 45, 0.7)';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(-14, wing);
+                ctx.quadraticCurveTo(-5, -6, 0, 0);
+                ctx.quadraticCurveTo(5, -6, 14, wing);
+                ctx.stroke();
+                ctx.restore();
+            });
+        }
+
+        function drawPyramid(cx, baseY, width, height, lightColor, darkColor) {
+            // 밝은 면
+            ctx.fillStyle = lightColor;
+            ctx.beginPath();
+            ctx.moveTo(cx, baseY - height);
+            ctx.lineTo(cx - width / 2, baseY);
+            ctx.lineTo(cx + width * 0.12, baseY);
+            ctx.closePath();
+            ctx.fill();
+            // 어두운 면
+            ctx.fillStyle = darkColor;
+            ctx.beginPath();
+            ctx.moveTo(cx, baseY - height);
+            ctx.lineTo(cx + width * 0.12, baseY);
+            ctx.lineTo(cx + width / 2, baseY);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawBalloon(x, y, s) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(s, s);
+            // 바구니 줄
+            ctx.strokeStyle = '#5c4b37';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(-5, 22); ctx.lineTo(-4, 34);
+            ctx.moveTo(5, 22); ctx.lineTo(4, 34);
+            ctx.stroke();
+            // 바구니
+            ctx.fillStyle = '#785a3a';
+            ctx.fillRect(-5, 34, 10, 8);
+            // 풍선 본체
+            const bGrad = ctx.createLinearGradient(-22, -25, 22, 10);
+            bGrad.addColorStop(0, '#facc15');
+            bGrad.addColorStop(0.5, '#64748b');
+            bGrad.addColorStop(1, '#334155');
+            ctx.fillStyle = bGrad;
+            ctx.beginPath();
+            ctx.arc(0, -4, 22, Math.PI, 0);
+            ctx.quadraticCurveTo(22, 18, 7, 25);
+            ctx.lineTo(-7, 25);
+            ctx.quadraticCurveTo(-22, 18, -22, -4);
+            ctx.fill();
+            // 중앙 줄무늬
+            ctx.strokeStyle = '#fef3c7';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, -26);
+            ctx.lineTo(0, 25);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 3. 대지 및 구불구불한 도로
+        function drawGroundAndRoad() {
+            // 기본 대지
+            const groundGrad = ctx.createLinearGradient(0, 390, 0, BASE_H);
+            groundGrad.addColorStop(0, '#c8b282');
+            groundGrad.addColorStop(0.4, '#8d9b67');
+            groundGrad.addColorStop(1, '#6f5c41');
+            ctx.fillStyle = groundGrad;
+            ctx.fillRect(0, 392, BASE_W, BASE_H - 392);
+
+            // 왼쪽 바위 지대 (카파도키아 느낌)
+            ctx.fillStyle = '#b49263';
+            ctx.beginPath();
+            ctx.moveTo(0, 480);
+            ctx.lineTo(40, 340);
+            ctx.lineTo(130, 385);
+            ctx.lineTo(220, 460);
+            ctx.lineTo(0, 560);
+            ctx.closePath();
+            ctx.fill();
+
+            // 오른쪽 초원 언덕
+            ctx.fillStyle = '#6c7c48';
+            ctx.beginPath();
+            ctx.moveTo(750, 420);
+            ctx.quadraticCurveTo(980, 340, 1280, 395);
+            ctx.lineTo(1280, 720);
+            ctx.lineTo(650, 720);
+            ctx.closePath();
+            ctx.fill();
+
+            // 도로 그리기 (세그먼트별 원근 폴리곤)
+            const steps = 70;
+            for (let i = 0; i < steps; i++) {
+                const v0 = i / steps;
+                const v1 = (i + 1) / steps;
+
+                const x0 = getRoadCurveX(v0);
+                const y0 = getRoadY(v0);
+                const x1 = getRoadCurveX(v1);
+                const y1 = getRoadY(v1);
+
+                const w0 = getRoadHalfWidth(v0);
+                const w1 = getRoadHalfWidth(v1);
+
+                // 도로 갓길 (어두운 흙)
+                ctx.fillStyle = '#736552';
+                ctx.beginPath();
+                ctx.moveTo(x0 - w0 * 1.15, y0);
+                ctx.lineTo(x0 + w0 * 1.15, y0);
+                ctx.lineTo(x1 + w1 * 1.15, y1);
+                ctx.lineTo(x1 - w1 * 1.15, y1);
+                ctx.closePath();
+                ctx.fill();
+
+                // 아스팔트
+                ctx.fillStyle = (i % 2 === 0) ? '#4b4d52' : '#46484d';
+                ctx.beginPath();
+                ctx.moveTo(x0 - w0, y0);
+                ctx.lineTo(x0 + w0, y0);
+                ctx.lineTo(x1 + w1, y1);
+                ctx.lineTo(x1 - w1, y1);
+                ctx.closePath();
+                ctx.fill();
+
+                // 흰색 가장자리 선
+                ctx.strokeStyle = 'rgba(245, 245, 240, 0.8)';
+                ctx.lineWidth = Math.max(1, v0 * 5);
+                ctx.beginPath();
+                ctx.moveTo(x0 - w0 * 0.92, y0);
+                ctx.lineTo(x1 - w1 * 0.92, y1);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(x0 + w0 * 0.92, y0);
+                ctx.lineTo(x1 + w1 * 0.92, y1);
+                ctx.stroke();
+
+                // 노란색 중앙선 (주행 속도감 연출)
+                const roadDash = Math.floor((v0 * 24 - globalTime * speedMultiplier * 0.6) % 2 + 2) % 2;
+                if (roadDash === 0) {
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = Math.max(1, v0 * 7);
+                    ctx.beginPath();
+                    ctx.moveTo(x0, y0);
+                    ctx.lineTo(x1, y1);
+                    ctx.stroke();
+                }
+            }
+
+            // 오른쪽 대륙 이정표 (EUROPE, ASIA, AFRICA, AMERICAS)
+            drawSignpost(1090, 520);
+        }
+
+        function drawSignpost(x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            // 기둥
+            ctx.fillStyle = '#5c4033';
+            ctx.fillRect(-6, -135, 12, 165);
+
+            const signs = [
+                { text: 'EUROPE', y: -120, dir: 1, rot: -0.05 },
+                { text: 'ASIA', y: -92, dir: -1, rot: 0.04 },
+                { text: 'AFRICA', y: -64, dir: 1, rot: -0.03 },
+                { text: 'AMERICAS', y: -36, dir: -1, rot: 0.06 }
+            ];
+
+            signs.forEach(s => {
+                ctx.save();
+                ctx.translate(0, s.y);
+                ctx.rotate(s.rot);
+                ctx.fillStyle = '#f3e5ab';
+                ctx.strokeStyle = '#4a3728';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                if (s.dir === 1) {
+                    ctx.moveTo(-38, -11);
+                    ctx.lineTo(36, -11);
+                    ctx.lineTo(50, 0);
+                    ctx.lineTo(36, 11);
+                    ctx.lineTo(-38, 11);
+                } else {
+                    ctx.moveTo(38, -11);
+                    ctx.lineTo(-36, -11);
+                    ctx.lineTo(-50, 0);
+                    ctx.lineTo(-36, 11);
+                    ctx.lineTo(38, 11);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#291f16';
+                ctx.font = 'bold 11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(s.text, s.dir * 2, 1);
+                ctx.restore();
+            });
+            ctx.restore();
+        }
+
+        // 4. 흙먼지 파티클 생성 & 그리기
+        function spawnDust(x, y, scale) {
+            for (let i = 0; i < 2; i++) {
+                dustParticles.push({
+                    x: x - scale * (45 + Math.random() * 25),
+                    y: y + scale * (Math.random() * 10 - 5),
+                    vx: -scale * (40 + Math.random() * 70),
+                    vy: -scale * (10 + Math.random() * 35),
+                    radius: scale * (6 + Math.random() * 14),
+                    alpha: 0.65,
+                    life: 1.0
+                });
+            }
+        }
+
+        function updateAndDrawDust(dt) {
+            for (let i = dustParticles.length - 1; i >= 0; i--) {
+                const p = dustParticles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.radius += 28 * dt;
+                p.life -= 1.3 * dt;
+                if (p.life <= 0) {
+                    dustParticles.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life * 0.5);
+                ctx.fillStyle = '#d6c199';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // 5. 스피드 라인 (바이크가 화면 가까이 지나갈 때)
+        function updateAndDrawSpeedLines(dt, intensity) {
+            if (intensity > 0.2 && Math.random() < intensity * 0.8) {
+                speedLines.push({
+                    x: BASE_W + 50,
+                    y: 250 + Math.random() * 440,
+                    len: 80 + Math.random() * 180,
+                    speed: 1400 + Math.random() * 900,
+                    alpha: 0.25 + intensity * 0.45
+                });
+            }
+
+            for (let i = speedLines.length - 1; i >= 0; i--) {
+                const s = speedLines[i];
+                s.x -= s.speed * dt;
+                if (s.x + s.len < 0) {
+                    speedLines.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.strokeStyle = `rgba(255, 245, 215, ${s.alpha})`;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(s.x, s.y);
+                ctx.lineTo(s.x + s.len, s.y);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        // 6. 어드벤처 바이크 & 라이더 그리기 (디테일 벡터 그래픽)
+        function drawMotorcycleRider(x, y, scale, tilt, bounce) {
+            ctx.save();
+            ctx.translate(x, y + bounce);
+            ctx.scale(scale, scale);
+            ctx.rotate(tilt);
+
+            // 바이크 그림자
+            ctx.save();
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+            ctx.beginPath();
+            ctx.ellipse(0, 12, 115, 22, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // --- 바이크 본체 ---
+            const wheelRot = globalTime * speedMultiplier * 16;
+
+            // 뒷바퀴
+            drawWheel(-76, -26, 38, wheelRot);
+            // 앞바퀴
+            drawWheel(82, -22, 42, wheelRot);
+
+            // 배기 머플러
+            ctx.fillStyle = '#64748b';
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-98, -56);
+            ctx.lineTo(-30, -34);
+            ctx.lineTo(-26, -24);
+            ctx.lineTo(-95, -42);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 리어 패니어 박스 (알루미늄 여행용 가방 + 세계 국기 스티커)
+            ctx.fillStyle = '#cbd5e1';
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(-118, -98, 56, 48, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            // 탑박스
+            ctx.fillStyle = '#94a3b8';
+            ctx.beginPath();
+            ctx.roundRect(-115, -138, 48, 36, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            // 스티커 디테일 (여행 감성)
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(-106, -86, 12, 8);
+            ctx.fillStyle = '#3b82f6'; ctx.fillRect(-90, -82, 12, 8);
+            ctx.fillStyle = '#22c55e'; ctx.fillRect(-102, -70, 14, 8);
+            ctx.fillStyle = '#f59e0b'; ctx.fillRect(-84, -68, 10, 10);
+
+            // 바이크 엔진 프레임 및 가드
+            ctx.fillStyle = '#1f2937';
+            ctx.beginPath();
+            ctx.moveTo(-45, -45);
+            ctx.lineTo(50, -45);
+            ctx.lineTo(68, -88);
+            ctx.lineTo(-35, -92);
+            ctx.closePath();
+            ctx.fill();
+
+            // 노란색/골드 어드벤처 연료 탱크 & 카울
+            ctx.fillStyle = '#d97706';
+            ctx.strokeStyle = '#111827';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-25, -88);
+            ctx.quadraticCurveTo(25, -135, 72, -108);
+            ctx.lineTo(95, -95);
+            ctx.lineTo(62, -62);
+            ctx.lineTo(-10, -72);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 실버 엔진 가드 바
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(15, -45);
+            ctx.lineTo(48, -42);
+            ctx.lineTo(58, -78);
+            ctx.stroke();
+
+            // 앞 서스펜션 포크
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(64, -106);
+            ctx.lineTo(82, -22);
+            ctx.stroke();
+
+            // 투명 윈드스크린
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(64, -110);
+            ctx.lineTo(88, -162);
+            ctx.lineTo(106, -154);
+            ctx.lineTo(84, -102);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // LED 헤드라이트 (강렬한 불빛!)
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.ellipse(90, -96, 10, 8, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 헤드라이트 빛 번짐 효과
+            const glowGrad = ctx.createRadialGradient(98, -96, 2, 115, -92, 65);
+            glowGrad.addColorStop(0, 'rgba(255, 250, 200, 0.95)');
+            glowGrad.addColorStop(0.4, 'rgba(255, 220, 120, 0.35)');
+            glowGrad.addColorStop(1, 'rgba(255, 220, 120, 0)');
+            ctx.fillStyle = glowGrad;
+            ctx.beginPath();
+            ctx.arc(105, -94, 65, 0, Math.PI * 2);
+            ctx.fill();
+
+            // --- 라이더 ---
+            // 다리 (부츠 & 투어링 팬츠)
+            ctx.fillStyle = '#786246';
+            ctx.strokeStyle = '#1f2937';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-26, -105);
+            ctx.lineTo(18, -78);
+            ctx.lineTo(12, -32);
+            ctx.lineTo(-10, -34);
+            ctx.lineTo(-12, -68);
+            ctx.lineTo(-34, -85);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 상체 (투어링 재킷)
+            ctx.fillStyle = '#8b7355';
+            ctx.beginPath();
+            ctx.moveTo(-36, -106);
+            ctx.lineTo(-16, -172);
+            ctx.lineTo(28, -162);
+            ctx.lineTo(18, -98);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 팔 (핸들바 잡은 자세)
+            ctx.fillStyle = '#a38968';
+            ctx.beginPath();
+            ctx.moveTo(12, -162);
+            ctx.lineTo(52, -126);
+            ctx.lineTo(44, -112);
+            ctx.lineTo(0, -142);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 장갑
+            ctx.fillStyle = '#1f2937';
+            ctx.beginPath();
+            ctx.arc(54, -120, 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 헬멧 (어드벤처 듀얼스포츠 헬멧)
+            ctx.save();
+            ctx.translate(10, -192);
+            // 헬멧 쉘
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.arc(0, 0, 26, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // 바이저 (챙)
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.moveTo(10, -18);
+            ctx.lineTo(40, -12);
+            ctx.lineTo(22, -4);
+            ctx.closePath();
+            ctx.fill();
+            // 노란색 포인트 데칼
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(0, 0, 20, -2.2, -0.5);
+            ctx.stroke();
+            // 고글/쉴드
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(4, -10, 20, 14, 4);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(16, -6, 6, 2.5, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function drawWheel(cx, cy, r, rotation) {
+            ctx.save();
+            ctx.translate(cx, cy);
+
+            // 타이어 외곽 (두꺼운 어드벤처 블록 타이어)
+            ctx.fillStyle = '#141517';
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 회전하는 타이어 트레드(돌기) 패턴으로 실제로 굴러가는 느낌 강조
+            ctx.save();
+            ctx.rotate(rotation);
+            ctx.strokeStyle = '#2d3138';
+            ctx.lineWidth = r * 0.14;
+            const treadCount = 16;
+            for (let i = 0; i < treadCount; i++) {
+                const angle = (i / treadCount) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.88, angle, angle + 0.18);
+                ctx.stroke();
+            }
+
+            // 회전 모션 블러 링 (고속 주행 시 스포크가 잔상으로 보이는 효과)
+            ctx.strokeStyle = 'rgba(203, 213, 225, 0.28)';
+            ctx.lineWidth = r * 0.36;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 교차 와이어 스포크 (실제 회전)
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = Math.max(1.5, r * 0.045);
+            for (let i = 0; i < 10; i++) {
+                ctx.rotate(Math.PI / 5);
+                ctx.beginPath();
+                ctx.moveTo(0, -r * 0.65);
+                ctx.lineTo(0, r * 0.65);
+                ctx.stroke();
+            }
+
+            // 회전 하이라이트 (바퀴가 구르는 속도 체감용 흰색 광택 아크)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.lineWidth = r * 0.08;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.58, 0.2, 1.1);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.58, Math.PI + 0.2, Math.PI + 1.1);
+            ctx.stroke();
+            ctx.restore();
+
+            // 알루미늄 림 (고정 광택 느낌)
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = r * 0.13;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 브레이크 디스크 및 중심 허브
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.12, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // 7. 타이틀 로고 ("두품세 / 바이크 세계여행")
+        function drawTitle() {
+            ctx.save();
+            ctx.translate(335, 195);
+            ctx.rotate(-0.045);
+
+            // 그림자 효과
+            ctx.font = '112px "Black Han Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // 외곽선 (진한 남색)
+            ctx.lineWidth = 18;
+            ctx.strokeStyle = '#172554';
+            ctx.lineJoin = 'round';
+            ctx.strokeText('두품세', 0, 0);
+
+            // 금색 그라데이션 텍스트
+            const textGrad = ctx.createLinearGradient(0, -55, 0, 45);
+            textGrad.addColorStop(0, '#fef08a');
+            textGrad.addColorStop(0.5, '#f59e0b');
+            textGrad.addColorStop(1, '#d97706');
+            ctx.fillStyle = textGrad;
+            ctx.fillText('두품세', 0, 0);
+
+            // 서브 타이틀
+            ctx.font = '900 32px "Noto Sans KR", sans-serif';
+            ctx.lineWidth = 8;
+            ctx.strokeStyle = '#fff9ed';
+            ctx.strokeText('바이크 세계여행', 0, 74);
+            ctx.fillStyle = '#172554';
+            ctx.fillText('바이크 세계여행', 0, 74);
+
+            ctx.font = '800 18px sans-serif';
+            ctx.fillStyle = '#1e3a8a';
+            ctx.letterSpacing = '2px';
+            ctx.fillText('MOTORCYCLE WORLD TOUR', 0, 106);
+
+            ctx.restore();
+        }
+
+        // 메인 루프
+        function animate(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const rawDt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            if (isPlaying) {
+                globalTime += rawDt;
+                // 바이크가 멀리서 와서 지나가는 속도 곡선
+                progress += rawDt * 0.24 * speedMultiplier;
+
+                if (progress > 1.35) {
+                    if (isLooping) {
+                        progress = 0;
+                        dustParticles.length = 0;
+                    } else {
+                        progress = 1.35;
+                        isPlaying = false;
+                        updatePlayButton();
+                    }
+                }
+            }
+
+            // 화면 클리어 및 원본 배경 이미지 그리기
+            if (isBgLoaded) {
+                ctx.drawImage(bgImage, 0, 0, BASE_W, BASE_H);
+            } else {
+                // 이미지가 아직 로드되지 않았거나 파일이 없을 때 기본 배경 출력
+                drawSkyAndBackground();
+                drawLandmarks();
+                drawGroundAndRoad();
+                drawTitle();
+            }
+
+            // 바이크 진행도 p (0: 멀리, 1: 화면 지나감)
+            const p = Math.min(1.15, progress);
+
+            // 비선형 원근 스케일링 (멀리 있을 땐 천천히 커지다가 가까이 오면 휙! 커지며 지나감)
+            const roadV = Math.pow(p, 1.35);
+            const nextV = Math.min(1.2, roadV + 0.02);
+
+            // 바이크가 중앙선이 아닌 우측 차선(0.40)을 정확히 타고 주행하도록 계산
+            const bikeX = getLaneX(roadV, 0.40);
+            const bikeY = getRoadY(roadV);
+            const nextX = getLaneX(nextV, 0.40);
+            const nextY = getRoadY(nextV);
+
+            // 도로의 진행 방향(기울기)에 맞춰 자연스럽게 차체 각도 보정
+            const dx = nextX - bikeX;
+            const dy = nextY - bikeY;
+            const roadSlope = Math.atan2(dx, dy); // 수직 대비 좌우로 꺾이는 정도
+            const isMovingLeft = dx < 0;
+
+            const bikeScale = 0.055 + Math.pow(p, 2.3) * 2.45;
+
+            // 도로 진행 방향(좌/우)에 맞춰 차체 기울기 보정 및 엔진 진동
+            const tilt = Math.max(-0.18, Math.min(0.18, roadSlope * 0.22));
+            const bounce = Math.sin(globalTime * 28) * (1.2 * Math.min(1, bikeScale));
+
+            // 흙먼지 파티클 생성
+            if (isPlaying && p > 0.08 && p < 1.08) {
+                spawnDust(bikeX, bikeY, bikeScale);
+            }
+
+            updateAndDrawDust(rawDt);
+
+            // 바이크 그리기 (진행 방향이 왼쪽일 경우 좌우 반전하여 앞쪽을 향하게 조정)
+            if (progress < 1.25) {
+                ctx.save();
+                ctx.translate(bikeX, bikeY);
+                if (isMovingLeft) {
+                    ctx.scale(-1, 1);
+                }
+                drawMotorcycleRider(0, 0, bikeScale, isMovingLeft ? -tilt : tilt, bounce);
+                ctx.restore();
+            }
+
+            // 스피드 라인 (바이크가 화면 가까이 지나갈 때 박진감 강화)
+            const speedIntensity = Math.max(0, (p - 0.55) * 1.8);
+            updateAndDrawSpeedLines(rawDt, speedIntensity);
+
+            requestAnimationFrame(animate);
+        }
+
+        // 시작
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
